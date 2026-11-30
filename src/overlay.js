@@ -13,6 +13,7 @@ const VERSAO = String(Date.now());
 export function iniciarOverlay(porta) {
   const estados = new Map(); // id -> último estado
   const clientes = new Set();
+  let roletaAtual = null; // último giro da roleta (pra quem conectar no meio)
 
   const enviar = (msg) => {
     const linha = `data: ${JSON.stringify(msg)}\n\n`;
@@ -29,6 +30,7 @@ export function iniciarOverlay(porta) {
         Connection: 'keep-alive',
       });
       res.write(`data: ${JSON.stringify({ tipo: 'inicio', versao: VERSAO, estados: [...estados.values()] })}\n\n`);
+      if (roletaAtual?.ativo && roletaAtual.parou) res.write(`data: ${JSON.stringify({ tipo: 'roleta', ...roletaAtual })}\n\n`);
       clientes.add(res);
       req.on('close', () => clientes.delete(res));
       return;
@@ -68,6 +70,11 @@ export function iniciarOverlay(porta) {
   });
 
   return {
+    // 🎡 giro da roleta
+    roleta(dados) {
+      roletaAtual = dados;
+      enviar({ tipo: 'roleta', ...dados });
+    },
     atualizar(estado) {
       estados.set(estado.id, estado);
       enviar({ tipo: 'estado', estado });

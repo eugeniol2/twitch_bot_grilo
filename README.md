@@ -1,6 +1,6 @@
 # 🃏 Bot do 21 para a Twitch
 
-Bot de 21 (blackjack) para o chat da Twitch. As apostas usam os pontos do **StreamElements**, e a mesa aparece no OBS.
+Bot de 21 (blackjack) e 🎡 roleta para o chat da Twitch. As apostas usam os pontos do **StreamElements**, e a mesa aparece no OBS.
 
 Siga os passos na ordem. A instalação é feita **uma vez só** e leva uns 15 minutos.
 
@@ -59,7 +59,7 @@ Deixe aberto e logado no navegador:
    SE_JWT=o jwt token
    ```
    - Escreva `CANAL` e `BOT_USUARIO` em **minúsculas** e sem `@`.
-   - Se o bot vai falar no chat com a conta do seu próprio canal, os dois ficam iguais. Se você tiver uma conta separada só para o bot, coloque essa conta em `BOT_USUARIO`.
+   - Se o bot vai falar no chat com a conta do seu próprio canal, os dois ficam iguais. Se você tiver uma conta separada só para o bot, coloque essa conta em `BOT_USUARIO` e **dê moderador pra ela** (digite `/mod nomedobot` no seu chat). Sem isso, o prêmio 🔇 "Mutado" da roleta não funciona.
 3. Salve (**Ctrl+S**) e feche o Bloco de Notas.
 
 > ⚠️ **Nunca mostre o arquivo `.env` na live nem mande pra ninguém.** Ele tem as senhas do bot e dá acesso aos pontos do seu canal.
@@ -83,6 +83,7 @@ Depois disso, pode apagar o Bloco de Notas com as chaves.
 2. No chat do seu canal, teste:
    - `!saldo` → o bot responde com os seus pontos
    - `!21 100` → começa uma partida (precisa ter pelo menos 100 pontos no StreamElements)
+   - `!roleta` → a roda gira na tela do OBS
 
 ---
 
@@ -112,8 +113,10 @@ Dê dois cliques em **`3-ligar-bot.bat`** e deixe a janela aberta. **Fechar a ja
 | `!cancelar` | desiste do desafio que você fez |
 | `!carta` (ou `!c`, `!mais`) | pede mais uma carta |
 | `!parar` | para com o que tem |
+| `!roleta` (ou `!girar`) | gira a roleta: pode ganhar pontos, perder pontos, nada ou ser mutado |
 | `!saldo` | mostra seus pontos |
-| `!regras` | explica o jogo no chat |
+| `!regras` | explica o 21 no chat |
+| `!regras roleta` | mostra os prêmios e as chances da roleta |
 | `!liberarmesa` | (mods) reabre a mesa na hora |
 
 ---
@@ -124,6 +127,7 @@ Abra **`src/config.js`** com o Bloco de Notas (botão direito → **Abrir com** 
 - o nome dos pontos (use o mesmo nome que está no StreamElements)
 - o nome da casa e da mesa que aparecem no OBS
 - as apostas mínima e máxima, os tempos e as mensagens automáticas
+- os prêmios da roleta, as chances, o custo do giro e quanto tempo cada pessoa espera pra girar de novo
 
 Mude só o que está **entre aspas** ou os **números**. Depois de salvar, feche o bot e ligue de novo.
 
@@ -146,5 +150,6 @@ Mude só o que está **entre aspas** ou os **números**. Depois de salvar, feche
 | O bot liga mas não responde no chat | Confira se `CANAL` e `BOT_USUARIO` estão certos e em minúsculas |
 | `a banca está com problemas agora` | Confira o `SE_ACCOUNT_ID` e o `SE_JWT`. O JWT muda se você clicar em "regenerar" no StreamElements |
 | A mesa não aparece no OBS | O bot precisa estar ligado. Clique com o botão direito na fonte → **Atualizar** |
+| Roleta: "escapou (o bot não tem permissão pra mutar)" | Se o bot é uma conta separada, dê moderador pra ela (`/mod nomedobot`). Depois rode o `2-autorizar.bat` de novo |
 
 Se não resolver, tire um print da janela preta e mande pra quem te passou o bot.

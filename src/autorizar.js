@@ -15,7 +15,8 @@ if (!clientId || !clientSecret) {
 
 const PORTA = 3000;
 const redirectUri = `http://localhost:${PORTA}`;
-const escopos = ['chat:read', 'chat:edit'];
+// moderator:manage:banned_users = dar timeout (prêmio 🔇 da roleta)
+const escopos = ['chat:read', 'chat:edit', 'moderator:manage:banned_users'];
 const state = randomBytes(16).toString('hex');
 
 const url =

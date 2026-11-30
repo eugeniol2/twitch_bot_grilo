@@ -3,10 +3,12 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { RefreshingAuthProvider } from '@twurple/auth';
 import { ChatClient } from '@twurple/chat';
+import { ApiClient } from '@twurple/api';
 
 import cfg from './config.js';
 import { StreamElements } from './streamelements.js';
 import { Mesa21 } from './jogo21.js';
+import { Roleta } from './roleta.js';
 import { iniciarOverlay } from './overlay.js';
 
 // ------------------------------------------------------------ configuração
@@ -35,7 +37,7 @@ const auth = new RefreshingAuthProvider({
 auth.onRefresh(async (_userId, token) => {
   await writeFile('tokens/bot.json', JSON.stringify(token, null, 2));
 });
-await auth.addUserForToken(JSON.parse(await readFile('tokens/bot.json', 'utf8')), ['chat']);
+const botId = await auth.addUserForToken(JSON.parse(await readFile('tokens/bot.json', 'utf8')), ['chat']);
 
 // ------------------------------------------------------------------ peças
 const chat = new ChatClient({ authProvider: auth, channels: [CANAL] });
@@ -50,6 +52,35 @@ mesa.onEstado = (estado) => overlay.atualizar(estado);
 const ultimaMsg = new Map(); // login -> hora da última mensagem
 mesa.estaNoChat = (login) =>
   Date.now() - (ultimaMsg.get(String(login).toLowerCase()) ?? 0) <= (cfg.minutosAtivoParaDesafio ?? 10) * 60000;
+
+// ---------------------------------------------- timeout (🔇 da roleta)
+// Funciona se o bot for o dono do canal ou moderador, e se foi autorizado com a permissão de timeout.
+const api = new ApiClient({ authProvider: auth });
+let canalCache = null;
+const canalTwitch = async () => (canalCache ??= await api.users.getUserByName(CANAL));
+async function darTimeout(alvo, segundos, motivo) {
+  alvo = String(alvo).toLowerCase();
+  if (alvo === CANAL || alvo === BOT) return { ok: false, erro: 'essa pessoa não pode ser mutada' };
+  try {
+    const usuario = await api.users.getUserByName(alvo);
+    if (!usuario) return { ok: false, erro: `não achei @${alvo} na Twitch` };
+    const canal = await canalTwitch();
+    // o pedido sai no nome do bot (dono do canal ou moderador)
+    await api.asUser(botId, (ctx) =>
+      ctx.moderation.banUser(canal, { userId: usuario.id, duration: segundos, reason: motivo }));
+    return { ok: true };
+  } catch (e) {
+    console.error('[ERRO timeout]', e.message);
+    if (/moderator|broadcaster|is a mod|cannot be banned/i.test(e.message)) return { ok: false, erro: 'é moderador' };
+    if (/scope|unauthori|401|403|token/i.test(e.message)) return { ok: false, erro: 'o bot não tem permissão pra mutar' };
+    return { ok: false, erro: 'a Twitch recusou' };
+  }
+}
+
+// 🎡 Roleta
+const roleta = new Roleta({ banco, say, cfg });
+roleta.onEstado = (e) => overlay.roleta(e);
+roleta.mutar = (login, segundos) => darTimeout(login, segundos, 'A roleta mandou 🎡🔇');
 
 // -------------------------------------------------------------- comandos
 let mensagensDesdeAviso = 0;
@@ -92,6 +123,10 @@ chat.onMessage(async (_canal, login, texto, msg) => {
       case '!cancelar':
         mesa.cancelar(login, nome);
         break;
+      case '!roleta':
+      case '!girar':
+        await roleta.girar(login, nome);
+        break;
       case '!liberarmesa':
         if (msg.userInfo.isMod || msg.userInfo.isBroadcaster) mesa.liberar(nome);
         break;
@@ -103,11 +138,16 @@ chat.onMessage(async (_canal, login, texto, msg) => {
       case '!comandos':
         if (Date.now() - ultimasRegras < 20000 && !cfg.semEspera(login)) break;
         ultimasRegras = Date.now();
-        say(
-          `🃏 21: chegue mais perto de 21 que a banca sem passar. !21 <valor> joga contra a banca, ` +
-          `!21 @amigo <valor> desafia alguém. Durante o jogo: !carta (ou !c / !mais) pede carta, !parar para. ` +
-          `Apostas de ${cfg.apostaMinima} a ${cfg.apostaMaxima} ${cfg.nomePontos}. 21 de cara paga ${cfg.pagamentoBlackjack}x.`,
-        );
+        if (/^(roleta|roda|girar)$/i.test(args[0] ?? '')) {
+          say(roleta.regras());
+        } else {
+          say(
+            `🃏 21: chegue mais perto de 21 que a banca sem passar. !21 <valor> joga contra a banca, ` +
+            `!21 @amigo <valor> desafia alguém. Durante o jogo: !carta (ou !c / !mais) pede carta, !parar para. ` +
+            `Apostas de ${cfg.apostaMinima} a ${cfg.apostaMaxima} ${cfg.nomePontos}. 21 de cara paga ${cfg.pagamentoBlackjack}x. ` +
+            `🎡 Roleta: !regras roleta`,
+          );
+        }
         break;
     }
   } catch (e) {
